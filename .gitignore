@@ -1,0 +1,5 @@
+# Berisi data penghuni atau kunci, jangan pernah diunggah
+cadangan-kos-*.json
+laporan-kos-*.csv
+kas-kos-*.csv
+.env*

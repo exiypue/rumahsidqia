@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Rumah kos</title>
+<meta name="claude:search" content="Sistem rumah kos dengan empat peran. Umum melihat foto, lokasi, dan status kamar kosong atau terisi. Penghuni tanpa akun memakai kode untuk melihat peringatan jatuh tempo dan mengunggah bukti bayar. Penjaga melihat kamar yang perlu dibersihkan. Pemilik memverifikasi pembayaran serta mengelola unit, kamar, foto, dan penghuni. Warna tosca, genteng merah bata, dan kuning. Boarding house management app.">
+<meta name="description" content="Lihat foto, lokasi, harga, dan kamar kos yang sedang kosong.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<div id="demo" hidden><div class="wrap row"><span>Mode contoh, lihat sebagai</span><span class="seg" id="roles"><button data-r="umum">Umum</button><button data-r="penghuni">Penghuni</button><button data-r="penjaga">Penjaga</button><button data-r="pemilik">Pemilik</button></span></div></div>
+<header><div class="wrap"><div class="row sp top"><a id="brand" href="#kos">Rumah kos</a><div id="acct"></div></div><nav id="nav" aria-label="Menu"></nav></div></header>
+<main id="view"><p class="wrap pad">Memuat data…</p></main>
+<dialog id="dlg" aria-labelledby="ftitle"><form id="form" novalidate></form></dialog>
+<div id="note" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

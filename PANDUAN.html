@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Panduan pasang sistem kos</title>
+<style>body{font:17px/1.6 system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 18px;color:#10302e}h1,h2{line-height:1.2}h2{margin-top:36px;border-top:2px solid #0f625d;padding-top:14px}code,pre{background:#e6f3f1;border-radius:6px;padding:2px 6px}pre{padding:14px;overflow:auto}li{margin:6px 0}.p{background:#ffcb3d;padding:14px 16px;border-radius:10px}</style>
+<h1>Panduan pasang sistem kos</h1>
+<p>Isi paket: <code>database.sql</code> untuk Supabase dan folder <code>situs</code> untuk Cloudflare. Nama tombol di kedua layanan bisa sedikit berubah.</p>
+<h2>1. Supabase: database</h2><ol>
+<li>Buat akun di supabase.com, lalu buat proyek baru. Pilih region Singapura. Simpan kata sandi database-nya.</li>
+<li>Buka <b>SQL Editor</b>, buat query baru, tempel seluruh isi <code>database.sql</code>, lalu tekan <b>Run</b>. Jalankan sekali saja.</li>
+<li>Buka <b>Authentication</b>, <b>Sign In / Providers</b>. Matikan <b>Allow new users to sign up</b>. Hanya pemilik yang punya akun, jadi pendaftaran tidak diperlukan.</li></ol>
+<h2>2. Supabase: akun pemilik</h2><ol>
+<li>Buka <b>Authentication</b>, <b>Users</b>, <b>Add user</b>, <b>Create new user</b>. Isi email dan kata sandi Anda. Centang konfirmasi otomatis jika ada.</li>
+<li>Kembali ke SQL Editor. Ganti emailnya, lalu jalankan:</li></ol>
+<pre>insert into public.owners
+select id from auth.users where email = 'email-anda@contoh.com';</pre>
+<p>Hasilnya harus menyebut satu baris bertambah. Kalau nol, emailnya tidak cocok.</p>
+<h2>3. Hubungkan situs</h2><ol>
+<li>Di pengaturan proyek Supabase, cari <b>Project URL</b> dan <b>API Keys</b>.</li>
+<li>Buka <code>situs/config.js</code> dengan Notepad. Isi <code>url</code> dengan Project URL dan <code>key</code> dengan <b>Publishable key</b> (berawalan <code>sb_publishable_</code>).</li></ol>
+<p class="p"><b>Jangan pakai Secret key.</b> Kunci itu melewati semua aturan akses. Jangan pula mengirimnya ke siapa pun.</p>
+<h2>4. Cloudflare: tayangkan</h2><ol>
+<li>Buat akun di cloudflare.com. Buka <b>Workers &amp; Pages</b>, <b>Create application</b>, lalu cari pilihan <b>Pages</b> dan unggah berkas langsung (<b>Upload assets</b> atau <b>Drag and drop</b>).</li>
+<li>Beri nama proyek, misalnya <code>kos-saya</code>. Tarik folder <code>situs</code>, lalu deploy. Alamatnya menjadi <code>kos-saya.pages.dev</code>.</li>
+<li>Jangan unggah folder luarnya. <code>database.sql</code> dan panduan ini tidak perlu ikut.</li></ol>
+<h2>5. Isi data dan undang penghuni</h2><ol>
+<li>Masuk dengan akun pemilik. Isi <b>Pengaturan</b>: nama usaha, WhatsApp, rekening, dan jarak peringatan.</li>
+<li>Di <b>Kamar dan foto</b>, tambahkan unit beserta alamat atau link Google Maps, lalu tipe kamarnya: harga, fasilitas, nomor kamar, dan foto.</li>
+<li>Di <b>Penghuni</b>, tambahkan penghuni. Kode 3 angka dibuat otomatis; kirim lewat WhatsApp. Penghuni membuka situs, menu <b>Bayar kos</b>, lalu mengisi nama, kos, nomor kamar, kode, dan bukti.</li></ol>
+<h2>6. Akun penjaga (opsional)</h2><ol>
+<li>Di Supabase, <b>Authentication</b>, <b>Users</b>, buat akun baru dengan email dan kata sandi untuk penjaga.</li>
+<li>Di situs, buka <b>Pengaturan</b>, <b>Tambah penjaga</b>, lalu isi email yang sama. Pilih unitnya, atau semua unit.</li>
+<li>Penjaga masuk lewat tombol <b>Masuk</b>. Dia hanya melihat status kamar, nama penghuni, dan daftar kamar yang perlu dibersihkan.</li></ol>
+<h2>7. Uji sebelum dibagikan</h2><ol>
+<li>Buka situs di jendela penyamaran. Pastikan foto dan status kamar tampil, tetapi nama penghuni tidak.</li>
+<li>Buat satu penghuni uji, unggah bukti dengan kodenya di jendela penyamaran, lalu verifikasi dari akun pemilik.</li>
+<li>Hapus penghuni uji itu setelah selesai.</li></ol>
+<h2>Perawatan</h2><ul>
+<li>Proyek gratis Supabase dijeda setelah seminggu tanpa aktivitas. Buka situsnya rutin. Kalau terjeda, aktifkan lagi dari dashboard.</li>
+<li>Sebulan sekali, buka <b>Laporan</b> dan tekan <b>Unduh cadangan semua data</b>. Foto tidak ikut di dalamnya.</li>
+<li>Penghuni lupa kode: buka menu <b>Penghuni</b>, tekan <b>Kode</b>. Kalau kodenya bocor, tekan <b>Ganti kode</b>. Kode salah 5 kali dalam 15 menit, atau 20 kali sehari, mengunci kamar itu sementara. <b>Ganti kode</b> juga membuka kuncinya.</li>
+<li>Pemilik atau penjaga lupa kata sandi: ubah dari dashboard Supabase.</li>
+<li>Mengubah situs: unggah ulang folder <code>situs</code> sebagai deployment baru. Data di Supabase tidak terpengaruh.</li></ul></html>
