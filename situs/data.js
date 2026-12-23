@@ -26,7 +26,7 @@ async function supa({ url, key }) {
       if (o.role !== 'umum') o.kerja = await go(sb.rpc('kamar_kerja'));
       if (o.role === 'pemilik' || o.role === 'admin') {
         try { const [a, b] = await Promise.all([all('unit_admins', 'unit_id'), all('unit_pay', 'unit_id')]); o.admins = a; o.ubank = Object.fromEntries(b.map(x => [x.unit_id, x.bank])) } catch (e) { if (!/PGRST205|42P01/.test(e.code)) throw e; o.siap = false }
-        o.guards = await all('guards', 'user_id'); const [t, p, k, b] = await Promise.all([all('tenants'), all('payments'), all('tenant_codes', 'tenant_id'), go(sb.from('pay_info').select('bank').maybeSingle())]); Object.assign(o, { tenants: t, payments: p, bank: b?.bank || '', codes: Object.fromEntries(k.map(x => [x.tenant_id, x.code])) });
+        o.guards = await all('guards', 'user_id'); const [t, p, k, b] = await Promise.all([all('tenants'), all('payments'), all('tenant_codes', 'tenant_id'), go(sb.from('pay_info').select('bank').maybeSingle())]); Object.assign(o, { tenants: t, payments: p.sort((a, b) => a.created_at.localeCompare(b.created_at)), bank: b?.bank || '', codes: Object.fromEntries(k.map(x => [x.tenant_id, x.code])) });
         try { const [c, s] = await Promise.all([all('cash'), all('staff')]); Object.assign(o, { cash: c, staff: s }) } catch (e) { if (!/PGRST205|42P01/.test(e.code)) throw e; o.cash = null } }
       return o;
     },
