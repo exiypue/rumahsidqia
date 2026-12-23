@@ -3,7 +3,7 @@ window.KosData = (() => {
 const p2 = n => String(n).padStart(2, '0');
 const iso = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
 const priced = (r, T) => ({ ...r, own_price: r.price, price: +(r.price ?? T.find(t => t.id === r.type_id)?.price ?? 0) });
-const EMPTY = () => ({ role: 'umum', user: null, settings: { brand: '', wa: '', warn_days: 7 }, bank: '', units: [], types: [], rooms: [], photos: [], tenants: [], payments: [], codes: {}, cash: [], staff: [], kerja: [], guards: [] });
+const EMPTY = () => ({ role: 'umum', user: null, settings: { brand: '', wa: '', warn_days: 7 }, bank: '', units: [], types: [], rooms: [], photos: [], tenants: [], payments: [], codes: {}, cash: [], staff: [], kerja: [], guards: [], admins: [], ubank: {}, siap: true });
 
 /* ---------- Supabase ---------- */
 async function supa({ url, key }) {
@@ -24,8 +24,9 @@ async function supa({ url, key }) {
       const m = new Map(rs.map(x => [x.room_id, x]));
       Object.assign(o, { settings: st, units, types, rooms: rooms.map(r => ({ ...priced(r, types), status: m.get(r.id)?.status || 'kosong', free_from: m.get(r.id)?.free_from })), photos: photos.sort((a, b) => a.created_at.localeCompare(b.created_at)).map(p => ({ ...p, url: sb.storage.from('foto').getPublicUrl(p.path).data.publicUrl })) });
       if (o.role !== 'umum') o.kerja = await go(sb.rpc('kamar_kerja'));
-      if (o.role === 'pemilik') {
-        o.guards = await all('guards', 'user_id'); const [t, p, k, b] = await Promise.all([all('tenants'), all('payments'), all('tenant_codes', 'tenant_id'), go(sb.from('pay_info').select('bank').single())]); Object.assign(o, { tenants: t, payments: p, bank: b.bank, codes: Object.fromEntries(k.map(x => [x.tenant_id, x.code])) });
+      if (o.role === 'pemilik' || o.role === 'admin') {
+        try { const [a, b] = await Promise.all([all('unit_admins', 'unit_id'), all('unit_pay', 'unit_id')]); o.admins = a; o.ubank = Object.fromEntries(b.map(x => [x.unit_id, x.bank])) } catch (e) { if (!/PGRST205|42P01/.test(e.code)) throw e; o.siap = false }
+        o.guards = await all('guards', 'user_id'); const [t, p, k, b] = await Promise.all([all('tenants'), all('payments'), all('tenant_codes', 'tenant_id'), go(sb.from('pay_info').select('bank').maybeSingle())]); Object.assign(o, { tenants: t, payments: p, bank: b?.bank || '', codes: Object.fromEntries(k.map(x => [x.tenant_id, x.code])) });
         try { const [c, s] = await Promise.all([all('cash'), all('staff')]); Object.assign(o, { cash: c, staff: s }) } catch (e) { if (!/PGRST205|42P01/.test(e.code)) throw e; o.cash = null } }
       return o;
     },
@@ -38,8 +39,9 @@ async function supa({ url, key }) {
       if (t === 'tenants') pr = await go(sb.from('payments').select('proof_path').eq('tenant_id', id));
       if (t === 'payments') pr = await go(sb.from('payments').select('proof_path').eq('id', id));
       if (t === 'cash') pr = await go(sb.from('cash').select('proof_path').eq('id', id));
+      await drop('bukti', pr.map(x => x.proof_path).filter(Boolean));
       await go(sb.from(t).delete().eq('id', id).select('id').single());
-      await drop('foto', ph.map(x => x.path)); await drop('bukti', pr.map(x => x.proof_path).filter(Boolean));
+      await drop('foto', ph.map(x => x.path));
     },
     async settings(s, bank) { await go(sb.from('settings').update(s).eq('id', 1).select('id').single()); await go(sb.from('pay_info').update({ bank }).eq('id', 1).select('id').single()) },
     async addPhoto(blob, unit_id, room_id, type_id) { const path = await up('foto', unit_id, blob); await go(sb.from('photos').insert({ unit_id, room_id: room_id || null, type_id: type_id || null, path })) },
@@ -48,6 +50,9 @@ async function supa({ url, key }) {
     async clean(room) { await go(sb.rpc('tandai_bersih', { p_room: room })) },
     async saveGuard(g) { await go(sb.rpc('simpan_penjaga', { p_email: g.email, p_name: g.name, p_phone: g.phone, p_unit: g.unit_id || null })) },
     async delGuard(id) { await go(sb.from('guards').delete().eq('user_id', id).select('user_id').single()) },
+    async unitBank(u, bank) { await go(sb.from('unit_pay').upsert({ unit_id: u, bank })) },
+    async saveAdmin(g) { await go(sb.rpc('simpan_admin', { p_email: g.email, p_name: g.name, p_units: g.units })) },
+    async delAdmin(id) { await go(sb.from('unit_admins').delete().eq('user_id', id)) },
     async receipt(blob) { return up('bukti', 'nota', blob) },
     async cover(id) { const [f] = await go(sb.from('photos').select('created_at').order('created_at').limit(1)); await go(sb.from('photos').update({ created_at: new Date(new Date(f.created_at) - 1000).toISOString() }).eq('id', id).select('id').single()) },
     async proofUrl(path) { return (await go(sb.storage.from('bukti').createSignedUrl(path, 600))).signedUrl },
@@ -83,6 +88,7 @@ function contoh(saved) {
   if (!saved) {
     D.tenants.push({ id: 'lama', room_id: 'u0r3', name: 'Tika', phone: '', start_date: shift(-2, -2), end_date: shift(-2, 0), rent: 850000, deposit: 0, bill_from: shift(-2, -1).slice(0, 7) }); D.codes.lama = '199';
     D.payments.push({ id: 'lamap', tenant_id: 'lama', period: shift(-2, -1).slice(0, 7), bill: 850000, amount: 850000, paid_on: shift(-2, -1), method: 'Transfer', note: '', status: 'lunas', reason: '', proof_path: null });
+    D.admins.push({ user_id: 'a0', unit_id: 'u1', email: 'admin@contoh.id', name: 'Bu Dewi' }); D.ubank.u1 = 'Rekening khusus Kos Kenanga tampil di sini.';
     D.guards.push({ user_id: 'g0', email: 'penjaga@contoh.id', name: 'Pak Slamet', phone: '', unit_id: null });
     D.staff.push({ id: 's0', name: 'Pak Slamet', job: 'Penjaga', salary: 1500000, unit_id: null, active: true }, { id: 's1', name: 'Bu Yati', job: 'Kebersihan', salary: 900000, unit_id: null, active: true });
     [-3, -2, -1, 0].forEach(k => { const f = shift(0, k).slice(0, 8), d = n => { const x = f + p2(n); return x > today ? today : x }, add = (kind, date, category, amount, unit_id, note, staff_id) => D.cash.push({ id: 'c' + D.cash.length, kind, date, category, amount, unit_id, note, staff_id: staff_id || null, salary_month: staff_id ? f.slice(0, 7) : null, proof_path: null });
@@ -99,8 +105,8 @@ function contoh(saved) {
     demo: true, raw: () => D,
     setRole(r) { D.role = r === 'penghuni' ? 'umum' : r; D.user = D.role === 'umum' ? null : r },
     async load() {
-      const own = D.role === 'pemilik';
-      return structuredClone({ ...D, ...(own ? {} : { bank: '', tenants: [], payments: [], codes: {}, cash: [], staff: [], guards: [] }), kerja: D.role === 'umum' ? [] : D.rooms.map(kerja), rooms: D.rooms.map(r => { const [status, free_from] = stat(r); return { ...priced(r, D.types), status, free_from } }) });
+      const own = D.role === 'pemilik', adm = D.role === 'admin', mine = adm ? ['u1'] : [], ro = new Set(D.rooms.filter(r => mine.includes(r.unit_id)).map(r => r.id)), tn = D.tenants.filter(t => ro.has(t.room_id)), ti = new Set(tn.map(t => t.id));
+      return structuredClone({ ...D, ...(own ? {} : adm ? { bank: '', tenants: tn, payments: D.payments.filter(p => ti.has(p.tenant_id)), codes: Object.fromEntries(Object.entries(D.codes).filter(x => ti.has(x[0]))), cash: D.cash.filter(c => mine.includes(c.unit_id)), staff: D.staff.filter(c => mine.includes(c.unit_id)), guards: [], admins: D.admins.filter(a => mine.includes(a.unit_id)), ubank: { u1: D.ubank.u1 || '' } } : { bank: '', tenants: [], payments: [], codes: {}, cash: [], staff: [], guards: [], admins: [], ubank: {} }), kerja: D.role === 'umum' ? [] : D.rooms.filter(r => !adm || ro.has(r.id)).map(kerja), rooms: D.rooms.map(r => { const [status, free_from] = stat(r); return { ...priced(r, D.types), status, free_from } }) });
     },
     async save(t, i, row) { if (t === 'room_types') t = 'types'; if (t === 'tenants') clash(i, { ...D.tenants.find(x => x.id === i), ...row }); if (i) { Object.assign(D[t].find(x => x.id === i), row); return { id: i } } const n = { status: 'lunas', reason: '', ...row, id: id() }; D[t].push(n); if (t === 'tenants') D.codes[n.id] = String(Math.floor(Math.random() * 900 + 100)); return { id: n.id } },
     async saveMany(t, rows) { rows.forEach(r => D[t].push({ note: '', repair: false, ...r, id: id() })) },
@@ -116,7 +122,7 @@ function contoh(saved) {
     async info(room, code, name) {
       const t = this.find(room, code, name), r = D.rooms.find(r => r.id === room), bills = [], [y, m] = (t.bill_from > t.start_date.slice(0, 7) ? t.bill_from : t.start_date.slice(0, 7)).split('-').map(Number);
       for (let i = 0; i < 200; i++) { const d = new Date(y, m - 1 + i, 1); if (d > new Date(now.getFullYear(), now.getMonth() + 12, 1)) break; const period = iso(d).slice(0, 7), due = period + '-' + p2(Math.min(+t.start_date.slice(8), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())), l = D.payments.filter(p => p.tenant_id === t.id && p.period === period), left = t.rent - l.filter(p => p.status === 'lunas').reduce((a, p) => a + +p.amount, 0); if (left > 0 && (!t.end_date || due < t.end_date)) bills.push({ period, due, left, waiting: l.some(p => p.status === 'menunggu') }) }
-      return { name: t.name, unit: D.units.find(u => u.id === r.unit_id).name, room: r.no, bank: D.bank, warn_days: D.settings.warn_days, bills, history: D.payments.filter(p => p.tenant_id === t.id).sort((a, b) => b.period.localeCompare(a.period)) };
+      return { name: t.name, unit: D.units.find(u => u.id === r.unit_id).name, room: r.no, bank: D.ubank[r.unit_id] || (D.admins.some(a => a.unit_id === r.unit_id) ? '' : D.bank), wa: D.units.find(u => u.id === r.unit_id).wa || D.settings.wa, warn_days: D.settings.warn_days, bills, history: D.payments.filter(p => p.tenant_id === t.id).sort((a, b) => b.period.localeCompare(a.period)) };
     },
     async send(room, code, name, b) {
       const t = this.find(room, code, name), { bills, warn_days } = await this.info(room, code, name), x = bills.find(b => !b.waiting); if (!x) throw Error('Tidak ada tagihan yang perlu dibayar.');
@@ -126,6 +132,9 @@ function contoh(saved) {
     async clean(room) { D.rooms.find(r => r.id === room).cleaned_on = today },
     async saveGuard(g) { D.guards = D.guards.filter(x => x.email !== g.email); D.guards.push({ ...g, user_id: id() }) },
     async delGuard(i) { D.guards = D.guards.filter(g => g.user_id !== i) },
+    async unitBank(u, b) { D.ubank[u] = b },
+    async saveAdmin(g) { const i = D.admins.find(a => a.email === g.email)?.user_id || id(); D.admins = D.admins.filter(a => a.email !== g.email).concat(g.units.map(u => ({ user_id: i, unit_id: u, email: g.email, name: g.name }))) },
+    async delAdmin(i) { D.admins = D.admins.filter(a => a.user_id !== i) },
     async receipt(b) { return read(b) },
     async cover(i) { D.photos.sort((a, b) => (b.id === i) - (a.id === i)) },
     async proofUrl(p) { return p }, async newCode(t) { return D.codes[t] = String(Math.floor(Math.random() * 900 + 100)) }, async signIn() { }, async signOut() { this.setRole('umum') }
