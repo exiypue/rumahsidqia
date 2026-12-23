@@ -3,3 +3,5 @@ cadangan-kos-*.json
 laporan-kos-*.csv
 kas-kos-*.csv
 .env*
+.wrangler/
+node_modules/

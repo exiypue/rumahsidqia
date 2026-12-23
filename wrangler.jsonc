@@ -1,0 +1,6 @@
+{
+  // Dipakai Cloudflare untuk menayangkan folder "situs" setiap ada perubahan di GitHub.
+  "name": "kosrumahsidqia",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./situs" }
+}
