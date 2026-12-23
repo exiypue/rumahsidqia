@@ -22,7 +22,7 @@ async function supa({ url, key }) {
       if (ses) o.role = await go(sb.rpc('peran'));
       const [st, units, types, rooms, photos, rs] = await Promise.all([go(sb.from('settings').select('*').single()), all('units'), all('room_types'), all('rooms'), all('photos'), go(sb.rpc('room_status'))]);
       const m = new Map(rs.map(x => [x.room_id, x]));
-      Object.assign(o, { settings: st, units, types, rooms: rooms.map(r => ({ ...priced(r, types), status: m.get(r.id)?.status || 'kosong', free_from: m.get(r.id)?.free_from })), photos: photos.map(p => ({ ...p, url: sb.storage.from('foto').getPublicUrl(p.path).data.publicUrl })) });
+      Object.assign(o, { settings: st, units, types, rooms: rooms.map(r => ({ ...priced(r, types), status: m.get(r.id)?.status || 'kosong', free_from: m.get(r.id)?.free_from })), photos: photos.sort((a, b) => a.created_at.localeCompare(b.created_at)).map(p => ({ ...p, url: sb.storage.from('foto').getPublicUrl(p.path).data.publicUrl })) });
       if (o.role !== 'umum') o.kerja = await go(sb.rpc('kamar_kerja'));
       if (o.role === 'pemilik') {
         o.guards = await all('guards', 'user_id'); const [t, p, k, b] = await Promise.all([all('tenants'), all('payments'), all('tenant_codes', 'tenant_id'), go(sb.from('pay_info').select('bank').single())]); Object.assign(o, { tenants: t, payments: p, bank: b.bank, codes: Object.fromEntries(k.map(x => [x.tenant_id, x.code])) });
@@ -49,6 +49,7 @@ async function supa({ url, key }) {
     async saveGuard(g) { await go(sb.rpc('simpan_penjaga', { p_email: g.email, p_name: g.name, p_phone: g.phone, p_unit: g.unit_id || null })) },
     async delGuard(id) { await go(sb.from('guards').delete().eq('user_id', id).select('user_id').single()) },
     async receipt(blob) { return up('bukti', 'nota', blob) },
+    async cover(id) { const [f] = await go(sb.from('photos').select('created_at').order('created_at').limit(1)); await go(sb.from('photos').update({ created_at: new Date(new Date(f.created_at) - 1000).toISOString() }).eq('id', id).select('id').single()) },
     async proofUrl(path) { return (await go(sb.storage.from('bukti').createSignedUrl(path, 600))).signedUrl },
     async newCode(t) { return go(sb.rpc('ganti_kode', { p_tenant: t })) },
     async signIn(email, password) { await go(sb.auth.signInWithPassword({ email, password })) },
@@ -126,6 +127,7 @@ function contoh(saved) {
     async saveGuard(g) { D.guards = D.guards.filter(x => x.email !== g.email); D.guards.push({ ...g, user_id: id() }) },
     async delGuard(i) { D.guards = D.guards.filter(g => g.user_id !== i) },
     async receipt(b) { return read(b) },
+    async cover(i) { D.photos.sort((a, b) => (b.id === i) - (a.id === i)) },
     async proofUrl(p) { return p }, async newCode(t) { return D.codes[t] = String(Math.floor(Math.random() * 900 + 100)) }, async signIn() { }, async signOut() { this.setRole('umum') }
   };
 }
